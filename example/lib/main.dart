@@ -14,6 +14,7 @@ void main() async {
         guidance: [
           'make your response short do not exceed more than 150'
         ],
+        log: false,
       ));
   runApp(const MyApp());
 }

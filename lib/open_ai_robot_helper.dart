@@ -1,6 +1,7 @@
 library open_ai_robot_helper;
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:audioplayers/audioplayers.dart';
@@ -9,9 +10,11 @@ import 'package:open_ai_robot_helper/open_ai/open_ai_main.dart';
 import 'package:open_ai_robot_helper/open_ai/option.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
+import 'package:openai_dart/openai_dart.dart' as o;
 
 class OpenAiRobotHelper {
   late OpenAIMain openAIMain;
+  late o.OpenAIClient client;
   late OpenAiOption options;
   List<OpenAIChatCompletionChoiceMessageModel> messages = [];
   late AudioRecorder record;
@@ -21,8 +24,10 @@ class OpenAiRobotHelper {
     options = opt;
     openAIMain = OpenAIMain();
     await openAIMain.initOpenAIClient(appKey, orgID);
+    client = o.OpenAIClient(apiKey: appKey);
     player = AudioPlayer();
     record = AudioRecorder();
+    
   }
 
   Timer? timer;
@@ -188,5 +193,28 @@ class OpenAiRobotHelper {
     if (options.log) {
       print(text);
     }
+  }
+  Future<String> analyzeImage(File image) async {
+    final bytes = image.readAsBytesSync();
+    final base64Image = base64Encode(bytes);
+    final res = await client.createChatCompletion(
+      request: o.CreateChatCompletionRequest(
+        model: const o.ChatCompletionModel.modelId('gpt-4o'),
+        messages: [
+          o.ChatCompletionMessage.user(
+            content: o.ChatCompletionUserMessageContent.parts([
+              const o.ChatCompletionMessageContentPart.text(
+                  text:
+                  'Is this person wearing Hair Cover Musk and Hair Cover Cap ?, Please greet him if he wear both if he missing one name it and tell him that he can have one from the reception.'),
+              o.ChatCompletionMessageContentPart.image(
+                  imageUrl: o.ChatCompletionMessageImageUrl(
+                      url: 'data:image/jpeg;base64,$base64Image')),
+            ]),
+          ),
+        ],
+        temperature: 0,
+      ),
+    );
+    return res.choices.first.message.content.toString();
   }
 }
