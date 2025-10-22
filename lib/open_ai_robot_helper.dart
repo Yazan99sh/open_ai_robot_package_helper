@@ -23,6 +23,10 @@ class OpenAiRobotHelper {
     await openAIMain.initOpenAIClient(appKey, orgID);
     player = AudioPlayer();
     record = AudioRecorder();
+    if (options.character != Character.none) {
+      messages.add(ChatCompletionMessage.system(
+          content: options.character.characterPrompt));
+    }
     messages.addAll(
         opt.guidance.map((e) => ChatCompletionMessage.system(content: e)));
   }

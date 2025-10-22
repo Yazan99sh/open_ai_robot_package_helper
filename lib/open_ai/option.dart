@@ -12,7 +12,9 @@ class OpenAiOption {
 
 enum Character {
   house('Respond like House in the famous tv series'),
-  funny('Answer in funny way'),
+  funny('Answer in funny way , mock the question then the user , then respond in a funny way'),
+  sad('Respond in a very sad way , make the user feel sorry about you'),
+  angry('Respond in a very angry way'),
   none('none'),
   ;
 
