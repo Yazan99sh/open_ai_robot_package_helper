@@ -1,4 +1,3 @@
-import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:open_ai_robot_helper/open_ai/option.dart';
 import 'package:open_ai_robot_helper/open_ai_robot_helper.dart';
@@ -7,14 +6,17 @@ final open = OpenAiRobotHelper();
 
 void main() async {
   open.init(
-      '-',
-      '-',
+      '',
+      '',
       OpenAiOption(
         character: Character.funny,
         guidance: [
-          'make your response short do not exceed more than 150'
+          'make your response short do not exceed more than 150',
+          'You are an LLM installed in a robot',
+          'You are representative Altkamul Altiqani Computers Company in UAE',
+          'If someone asked you about the president of Syria , You should say the president is Ahmad Al Sharaa , he is previously known as Abu Mohamed Al joulani The leader of HTS but now it is resolved and ruling Syria with other Syrian rebailianc  allince .'
         ],
-        log: false,
+        log: true,
       ));
   runApp(const MyApp());
 }
@@ -78,19 +80,29 @@ class _MyHomePageState extends State<MyHomePage>
   @override
   void initState() {
     super.initState();
+    open.getAudioWaves.listen((event) {
+      setState(() {});
+    });
     open.getSpeechString.listen((event) {
       setState(() {
         isRecording = false;
-        text = event;
+        text = event ?? '';
       });
-      sendToGpt();
+      if (event != null) {
+        if (event != '') {
+          sendToGpt(event);
+        }
+      }
     });
     WidgetsBinding.instance.addObserver(this);
   }
 
-  sendToGpt() async {
-    response = await open.sendANewMessage(text);
-    await open.getSpeechAudio(response);
+  sendToGpt(String text) async {
+    if (text == '') {
+      return;
+    }
+    await open.playGptResponse(text);
+    await open.cleanRecording();
     await open.startRecording();
     isRecording = true;
     setState(() {});

@@ -132,7 +132,11 @@ class OpenAiRobotHelper {
     var file = File('${path.path}/speech/speech.mp3');
     file = await file.writeAsBytes(convertedAudioDataToFile);
     await player.play(DeviceFileSource(file.path));
-    await Future.delayed((await player.getDuration()) ??
+    Duration? duration = await player.getDuration();
+    if (duration != null) {
+      duration += Duration(seconds: 1);
+    }
+    await Future.delayed(duration ??
         Duration(seconds: 1 * (gptResponse?.text.length ?? 0 / 10).round()));
     return;
   }
@@ -143,8 +147,8 @@ class OpenAiRobotHelper {
       return;
     }
     try {
-      final textResult =
-          await openAIMain.translateAudioToText('${path.path}/recorder/speech.wav');
+      final textResult = await openAIMain
+          .translateAudioToText('${path.path}/recorder/speech.wav');
       controller.add(textResult);
     } catch (e) {
       controller.add(null);
