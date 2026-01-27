@@ -26,10 +26,11 @@ class OpenAIMain {
     return result.text;
   }
 
-  Future<String> sendAQuestionToChatGpt(messages) async {
+  Future<String> sendAQuestionToChatGpt(messages,
+      {String model = 'gpt-5.2'}) async {
     OpenAIChatCompletionModel chatCompletion =
         await OpenAI.instance.chat.create(
-      model: "gpt-3.5-turbo",
+      model: model,
       messages: messages,
     );
     return chatCompletion.choices.first.message.content?.first.text ??

@@ -27,7 +27,6 @@ class OpenAiRobotHelper {
     client = o.OpenAIClient(apiKey: appKey);
     player = AudioPlayer();
     record = AudioRecorder();
-    
   }
 
   Timer? timer;
@@ -52,11 +51,28 @@ class OpenAiRobotHelper {
             autoGain: true,
           ),
           path: '${path.path}/recorder/speech.m4a');
+
+      bool speechStarted = false;
+      DateTime? lastSpeechTime;
+
       timer = Timer.periodic(const Duration(milliseconds: 25), (timer) async {
         Amplitude amplitude = await record.getAmplitude();
         amplitudes.add(amplitude.current);
-        if (DateTime.now().difference(startDuration).inSeconds > 7 ||
-            _checkAmplitude(amplitudes)) {
+
+        if (amplitude.current > options.silenceThreshold) {
+          speechStarted = true;
+          lastSpeechTime = DateTime.now();
+        }
+
+        bool timeoutReached =
+            DateTime.now().difference(startDuration).inSeconds >
+                options.maxRecordingDuration;
+        bool silenceDetected = speechStarted &&
+            lastSpeechTime != null &&
+            DateTime.now().difference(lastSpeechTime!).inMilliseconds >
+                options.silenceDuration;
+
+        if (timeoutReached || silenceDetected) {
           await stopRecording();
           await _transcribe(path);
           await cleanRecording();
@@ -88,6 +104,10 @@ class OpenAiRobotHelper {
     messages.clear();
   }
 
+  void clearMemory() {
+    messages.clear();
+  }
+
   Future<String> sendANewMessage(String newMessage) async {
     if (messages.isEmpty) {
       if (options.character != Character.none) {
@@ -113,7 +133,8 @@ class OpenAiRobotHelper {
       ],
       role: OpenAIChatMessageRole.user,
     ));
-    final result = await openAIMain.sendAQuestionToChatGpt(messages);
+    final result = await openAIMain.sendAQuestionToChatGpt(messages,
+        model: options.gptModel);
     messages.add(OpenAIChatCompletionChoiceMessageModel(
       content: [
         OpenAIChatCompletionChoiceMessageContentItemModel.text(result),
@@ -150,25 +171,12 @@ class OpenAiRobotHelper {
     }
   }
 
-  _checkAmplitude(List<num> amplitudes) {
-    bool speechFinish = false;
-    int index = 0;
-    for (var i = 0; i < amplitudes.length - 1; i++) {
-      _print('amplitude: ${amplitudes[i]} index : $i');
-      if (amplitudes[i] >= -5 && amplitudes[i + 1] < -5) {
-        speechFinish = true;
-        index = i;
-      }
-    }
-    return speechFinish && (amplitudes.length - index) >= 100;
-  }
-
   _isSomeOneSpeaking() {
     int count = 0;
     int maximum = -100;
     for (var i = 0; i < amplitudes.length - 1; i++) {
       _print('amplitude: ${amplitudes[i]} index : $i');
-      if (amplitudes[i] > -4) {
+      if (amplitudes[i] > options.silenceThreshold) {
         count++;
       }
       if (maximum <= amplitudes[i]) {
@@ -183,6 +191,14 @@ class OpenAiRobotHelper {
 
   void addGuiding(String guidance) async {
     options.guidance.add(guidance);
+    if (messages.isNotEmpty) {
+      messages.add(OpenAIChatCompletionChoiceMessageModel(
+        content: [
+          OpenAIChatCompletionChoiceMessageContentItemModel.text(guidance),
+        ],
+        role: OpenAIChatMessageRole.system,
+      ));
+    }
   }
 
   void clearGuiding() async {
@@ -194,18 +210,19 @@ class OpenAiRobotHelper {
       print(text);
     }
   }
+
   Future<String> analyzeImage(File image) async {
     final bytes = image.readAsBytesSync();
     final base64Image = base64Encode(bytes);
     final res = await client.createChatCompletion(
       request: o.CreateChatCompletionRequest(
-        model: const o.ChatCompletionModel.modelId('gpt-4o'),
+        model: o.ChatCompletionModel.modelId(options.gptModel),
         messages: [
           o.ChatCompletionMessage.user(
             content: o.ChatCompletionUserMessageContent.parts([
               const o.ChatCompletionMessageContentPart.text(
                   text:
-                  'Is this person wearing Hair Cover Musk and Hair Cover Cap ?, Please greet him if he wear both if he missing one name it and tell him that he can have one from the reception.'),
+                      'Is this person wearing Hair Cover Musk and Hair Cover Cap ?, Please greet him if he wear both if he missing one name it and tell him that he can have one from the reception.'),
               o.ChatCompletionMessageContentPart.image(
                   imageUrl: o.ChatCompletionMessageImageUrl(
                       url: 'data:image/jpeg;base64,$base64Image')),
