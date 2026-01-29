@@ -12,7 +12,7 @@ void main() async {
       OpenAiOption(
         character: Character.funny,
         guidance: [
-          'make your response short do not exceed more than 150'
+          'make your response short do not` exceed more than 150'
         ],
         log: false,
       ));

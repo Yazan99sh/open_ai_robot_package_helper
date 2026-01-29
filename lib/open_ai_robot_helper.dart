@@ -5,6 +5,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:audioplayers/audioplayers.dart';
+import 'package:audio_session/audio_session.dart';
+import 'package:audio_session/audio_session.dart' as ass;
 import 'package:dart_openai/dart_openai.dart';
 import 'package:open_ai_robot_helper/open_ai/open_ai_main.dart';
 import 'package:open_ai_robot_helper/open_ai/option.dart';
@@ -25,6 +27,23 @@ class OpenAiRobotHelper {
     openAIMain = OpenAIMain();
     await openAIMain.initOpenAIClient(appKey, orgID);
     client = o.OpenAIClient(apiKey: appKey);
+    final session = await AudioSession.instance;
+    await session.configure(const AudioSessionConfiguration(
+      avAudioSessionCategory: ass.AVAudioSessionCategory.playAndRecord,
+      avAudioSessionCategoryOptions:
+          AVAudioSessionCategoryOptions.allowBluetooth,
+      avAudioSessionMode: AVAudioSessionMode.defaultMode,
+      avAudioSessionRouteSharingPolicy:
+          AVAudioSessionRouteSharingPolicy.defaultPolicy,
+      avAudioSessionSetActiveOptions: AVAudioSessionSetActiveOptions.none,
+      androidAudioAttributes: AndroidAudioAttributes(
+        contentType: AndroidAudioContentType.speech,
+        flags: AndroidAudioFlags.none,
+        usage: AndroidAudioUsage.voiceCommunication,
+      ),
+      androidAudioFocusGainType: AndroidAudioFocusGainType.gain,
+      androidWillPauseWhenDucked: true,
+    ));
     player = AudioPlayer();
     record = AudioRecorder();
   }
@@ -44,11 +63,32 @@ class OpenAiRobotHelper {
       startDuration = DateTime.now();
       final path = await getApplicationDocumentsDirectory();
       await Directory('${path.path}/recorder').create(recursive: true);
+
+      // Check for available input devices
+      final devices = await record.listInputDevices();
+      InputDevice? selectedDevice;
+
+      try {
+        selectedDevice = devices.firstWhere(
+          (device) =>
+              device.label.toLowerCase().contains('bluetooth') ||
+              device.label.toLowerCase().contains('headset') ||
+              device.label.toLowerCase().contains('airpods') ||
+              device.label.toLowerCase().contains('earbuds'),
+        );
+      } catch (e) {
+        // No specific bluetooth device found, fallback to null (default)
+        // or check if there is any device that is not built-in if desired
+      }
+
+      _print('Selected input device: ${selectedDevice?.label ?? "default"}');
+
       await record.start(
-          const RecordConfig(
+          RecordConfig(
             noiseSuppress: true,
             echoCancel: true,
             autoGain: true,
+            device: selectedDevice,
           ),
           path: '${path.path}/recorder/speech.m4a');
 
