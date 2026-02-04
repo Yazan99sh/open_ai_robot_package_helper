@@ -274,4 +274,46 @@ class OpenAiRobotHelper {
     );
     return res.choices.first.message.content.toString();
   }
+
+  Future<String> sendTextToGpt(String text) async {
+    if (messages.isEmpty) {
+      if (options.character != Character.none) {
+        messages.add(OpenAIChatCompletionChoiceMessageModel(
+          content: [
+            OpenAIChatCompletionChoiceMessageContentItemModel.text(
+                options.character.characterPrompt),
+          ],
+          role: OpenAIChatMessageRole.system,
+        ));
+      }
+      for (var g in options.guidance) {
+        messages.add(OpenAIChatCompletionChoiceMessageModel(
+          content: [
+            OpenAIChatCompletionChoiceMessageContentItemModel.text(g),
+          ],
+          role: OpenAIChatMessageRole.system,
+        ));
+      }
+    }
+    messages.add(OpenAIChatCompletionChoiceMessageModel(
+      content: [
+        OpenAIChatCompletionChoiceMessageContentItemModel.text(text),
+      ],
+      role: OpenAIChatMessageRole.user,
+    ));
+    final result = await openAIMain.sendAQuestionToChatGpt(messages,
+        model: options.gptModel);
+    messages.add(OpenAIChatCompletionChoiceMessageModel(
+      content: [
+        OpenAIChatCompletionChoiceMessageContentItemModel.text(result),
+      ],
+      role: OpenAIChatMessageRole.assistant,
+    ));
+    if (options.log) {
+      for (var message in messages) {
+        _print('role: ${message.role} content: ${message.content}');
+      }
+    }
+    return result;
+  }
 }
